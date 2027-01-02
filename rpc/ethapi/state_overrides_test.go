@@ -76,6 +76,29 @@ func TestStateOverrides_MovePrecompileSuccess(t *testing.T) {
 	require.Equal(t, stub.Name(), got.Name())
 }
 
+func TestStateOverridesRejectTwoPrecompilesMovedToOneAddress(t *testing.T) {
+	first := common.HexToAddress("0x0000000000000000000000000000000000000001")
+	second := common.HexToAddress("0x0000000000000000000000000000000000000002")
+	dstAddr := common.HexToAddress("0xd000000000000000000000000000000000000001")
+
+	so := StateOverrides{
+		accounts.InternAddress(first):  Account{MovePrecompileTo: &dstAddr},
+		accounts.InternAddress(second): Account{MovePrecompileTo: &dstAddr},
+	}
+	want := fmt.Sprintf("account %s is already the destination of another precompile", dstAddr)
+
+	precompiles := vm.PrecompiledContracts{
+		accounts.InternAddress(first):  stubPrecompile{name: "ecrecover"},
+		accounts.InternAddress(second): stubPrecompile{name: "sha256"},
+	}
+	ts := newVersionedCallState(state.NewNoopReader())
+	defer ts.Close()
+	require.EqualError(t, so.Override(ts, precompiles, &chain.Rules{}), want)
+
+	_, err := so.ActivePrecompiles(&chain.Rules{})
+	require.EqualError(t, err, want)
+}
+
 func TestStateOverridesPreserveStorageOnlyAccounts(t *testing.T) {
 	t.Parallel()
 

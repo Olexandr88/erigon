@@ -166,6 +166,10 @@ func (so *StateOverrides) overridePrecompiles(precompiles vm.PrecompiledContract
 			if _, ok := (*so)[precompileMoveTo]; ok {
 				return fmt.Errorf("account %s is already overridden", account.MovePrecompileTo)
 			}
+			// A second move to the same address would replace the first precompile there.
+			if _, ok := dirtyAddresses[precompileMoveTo]; ok {
+				return fmt.Errorf("account %s is already the destination of another precompile", account.MovePrecompileTo)
+			}
 			precompiles[precompileMoveTo] = p
 			dirtyAddresses[precompileMoveTo] = struct{}{}
 		}
